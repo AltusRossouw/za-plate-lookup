@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZA Plate & Data Lookup</title>
+<style>
+  :root {
+    --bg:#f5f5f5; --surface:#fff; --text:#1a1a1a; --text2:#666;
+    --border:#e0e0e0; --accent:#2563eb; --accent-hover:#1d4ed8;
+    --danger:#dc2626; --warn:#f59e0b; --green:#16a34a;
+    --tag-bg:#eff6ff; --tag-text:#2563eb; --radius:10px;
+    --shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  .container{max-width:960px;margin:0 auto;padding:24px 16px}
+
+  header{text-align:center;margin-bottom:24px}
+  header h1{font-size:24px;font-weight:700;letter-spacing:-0.5px}
+  header p{color:var(--text2);font-size:13px;margin-top:2px}
+
+  .nav-tabs{display:flex;gap:2px;margin-bottom:24px;flex-wrap:wrap}
+  .nav-tab{padding:8px 16px;border:none;background:var(--surface);border-radius:8px 8px 0 0;cursor:pointer;font-size:13px;font-weight:600;color:var(--text2);border:1px solid transparent;border-bottom:none;transition:all .15s}
+  .nav-tab:hover{color:var(--accent)}
+  .nav-tab.active{background:var(--surface);color:var(--accent);border-color:var(--border);border-bottom-color:var(--surface);position:relative;z-index:1}
+  .nav-tab.active::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--surface)}
+
+  .tab-content{display:none}
+  .tab-content.active{display:block}
+
+  .search-box{display:flex;gap:10px;margin-bottom:20px}
+  .search-box input{flex:1;padding:12px 16px;border:2px solid var(--border);border-radius:var(--radius);font-size:18px;font-family:monospace;text-transform:uppercase;letter-spacing:1px;outline:none;transition:border-color .2s}
+  .search-box input:focus{border-color:var(--accent)}
+  .search-box input:not(.mono){font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-transform:none;letter-spacing:normal;font-size:15px}
+  .search-box button{padding:12px 24px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;transition:background .2s;white-space:nowrap}
+  .search-box button:hover{background:var(--accent-hover)}
+  .search-box button:disabled{opacity:.6;cursor:not-allowed}
+
+  .batch-toggle{text-align:right;margin-bottom:6px}
+  .batch-toggle button{background:none;border:none;color:var(--accent);cursor:pointer;font-size:12px;font-weight:500}
+
+  .batch-area{display:none;margin-bottom:20px}
+  .batch-area.open{display:block}
+  .batch-area textarea{width:100%;padding:10px 14px;border:2px solid var(--border);border-radius:var(--radius);font-size:15px;font-family:monospace;text-transform:uppercase;letter-spacing:1px;resize:vertical;min-height:70px;outline:none}
+  .batch-area textarea:focus{border-color:var(--accent)}
+  .batch-area button{margin-top:8px;padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);font-size:13px;font-weight:600;cursor:pointer}
+
+  .error{background:#fef2f2;color:var(--danger);padding:12px 16px;border-radius:var(--radius);font-size:13px;margin-bottom:16px;border:1px solid #fecaca}
+  .loading{text-align:center;padding:40px;color:var(--text2)}
+  .spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 12px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .result-card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+  .result-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)}
+  .result-header .plate{font-family:monospace;font-size:20px;font-weight:800;letter-spacing:2px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+  .badge-hot{background:#fef2f2;color:var(--danger)}
+  .badge-ok{background:#f0fdf4;color:var(--green)}
+  .badge-invalid{background:#fefce8;color:var(--warn)}
+  .result-body{padding:16px 18px}
+
+  .section{margin-bottom:18px}
+  .section:last-child{margin-bottom:0}
+  .section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text2);margin-bottom:10px;padding-bottom:5px;border-bottom:1px solid var(--border)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px 18px}
+  .field-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px}
+  .field-value{font-size:13px;font-weight:500;word-break:break-word}
+  .field-value.empty{color:#ccc;font-style:italic}
+  .address-block{background:#fafafa;border:1px solid var(--border);border-radius:6px;padding:10px 14px;font-size:13px;line-height:1.6}
+
+  .recent{margin-top:32px}
+  .recent h3{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:8px}
+  .recent-tags{display:flex;flex-wrap:wrap;gap:6px}
+  .recent-tags a{display:inline-block;padding:5px 12px;background:var(--tag-bg);color:var(--tag-text);border-radius:20px;font-family:monospace;font-size:13px;font-weight:600;letter-spacing:1px;text-decoration:none;cursor:pointer;transition:background .15s}
+  .recent-tags a:hover{background:#dbeafe}
+
+  .data-table{width:100%;border-collapse:collapse;font-size:13px}
+  .data-table th{text-align:left;padding:8px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);border-bottom:2px solid var(--border)}
+  .data-table td{padding:8px 10px;border-bottom:1px solid var(--border)}
+  .data-table tr:hover{background:#fafafa}
+  .data-table .mono{font-family:monospace;font-size:12px}
+
+  .catalog-grid{display:flex;gap:16px}
+  .catalog-col{flex:1}
+  .catalog-col select,.catalog-col input{width:100%;padding:8px 12px;border:2px solid var(--border);border-radius:8px;font-size:14px;outline:none}
+  .catalog-col select:focus,.catalog-col input:focus{border-color:var(--accent)}
+  .catalog-list{max-height:400px;overflow-y:auto;margin-top:8px}
+  .catalog-item{padding:6px 10px;cursor:pointer;border-radius:6px;font-size:13px}
+  .catalog-item:hover{background:var(--tag-bg)}
+  .catalog-item.selected{background:var(--accent);color:#fff}
+
+  .profile-card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+  .profile-card .grid{margin-top:12px}
+
+  .info-banner{background:var(--tag-bg);border-radius:8px;padding:12px 16px;font-size:13px;color:var(--tag-text);margin-bottom:16px}
+  .empty-state{text-align:center;padding:30px;color:var(--text2);font-size:14px}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>ZA Plate & Data Lookup</h1>
+    <p>Vehicle registration, reference data & account from PayCity/eNaTIS</p>
+  </header>
+
+  <div class="nav-tabs">
+    <button class="nav-tab active" data-tab="plate">Plate Lookup</button>
+    <button class="nav-tab" data-tab="person">Person Lookup</button>
+    <button class="nav-tab" data-tab="catalog">Vehicle Catalog</button>
+    <button class="nav-tab" data-tab="reference">Reference Data</button>
+    <button class="nav-tab" data-tab="fines">Fine Check</button>
+    <button class="nav-tab" data-tab="account">Account</button>
+  </div>
+
+  <!-- ════ PLATE LOOKUP ════ -->
+  <div class="tab-content active" id="tab-plate">
+    <div class="batch-toggle"><button onclick="toggleBatch()" id="batchBtn">+ Batch Lookup</button></div>
+    <div class="search-box">
+      <input type="text" id="plateInput" placeholder="e.g. CA123456" maxlength="10" autofocus
+             onkeydown="if(event.key==='Enter')lookup()">
+      <button onclick="lookup()" id="lookupBtn">Look Up</button>
+    </div>
+    <div class="batch-area" id="batchArea">
+      <textarea id="batchInput" placeholder="One plate per line&#10;CA123456&#10;CY123456"></textarea>
+      <button onclick="batchLookup()">Search All</button>
+    </div>
+    <div id="plate-error"></div>
+    <div id="plate-loading" class="loading" style="display:none"><div class="spinner"></div><div>Looking up...</div></div>
+    <div id="plate-results"></div>
+    <div class="recent" id="recentSection" style="display:none">
+      <h3>Recent</h3>
+      <div class="recent-tags" id="recentTags"></div>
+    </div>
+  </div>
+
+  <!-- ════ PERSON LOOKUP ════ -->
+  <div class="tab-content" id="tab-person">
+    <div class="search-box">
+      <input type="text" id="personInput" class="mono" placeholder="ID number e.g. 4706125001089" maxlength="13"
+             onkeydown="if(event.key==='Enter')personLookup()">
+      <button onclick="personLookup()">Look Up</button>
+    </div>
+    <div id="person-error"></div>
+    <div id="person-loading" class="loading" style="display:none"><div class="spinner"></div></div>
+    <div id="person-results"></div>
+  </div>
+
+  <!-- ════ VEHICLE CATALOG ════ -->
+  <div class="tab-content" id="tab-catalog">
+    <div class="info-banner">Browse the full SA vehicle make &amp; model catalog from PayCity.</div>
+    <div class="catalog-grid">
+      <div class="catalog-col">
+        <div class="field-label" style="margin-bottom:4px">Make</div>
+        <input type="text" id="makeSearch" placeholder="Filter makes..." oninput="filterMakes()">
+        <div class="catalog-list" id="makesList"></div>
+      </div>
+      <div class="catalog-col">
+        <div class="field-label" style="margin-bottom:4px">Model</div>
+        <div class="catalog-list" id="modelsList"><span class="empty-state">Select a make</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ REFERENCE DATA ════ -->
+  <div class="tab-content" id="tab-reference">
+    <div id="ref-error"></div>
+    <div class="result-card" style="margin-bottom:14px">
+      <div class="result-header" style="font-size:14px;font-weight:600">Provinces</div>
+      <div class="result-body"><div id="provinces-data" class="empty-state">Loading...</div></div>
+    </div>
+    <div class="result-card" style="margin-bottom:14px">
+      <div class="result-header" style="font-size:14px;font-weight:600">Vehicle Types</div>
+      <div class="result-body"><div id="vehicle-types-data" class="empty-state">Loading...</div></div>
+    </div>
+    <div class="result-card" style="margin-bottom:14px">
+      <div class="result-header" style="font-size:14px;font-weight:600">Regional Fine Services</div>
+      <div class="result-body"><div id="regional-data" class="empty-state">Loading...</div></div>
+    </div>
+    <div class="result-card">
+      <div class="result-header" style="font-size:14px;font-weight:600">Local Authorities (Fine Issuers)</div>
+      <div class="result-body" style="max-height:400px;overflow-y:auto"><div id="la-data" class="empty-state">Loading...</div></div>
+    </div>
+  </div>
+
+  <!-- ════ FINE CHECK ════ -->
+  <div class="tab-content" id="tab-fines">
+    <div class="info-banner">Checks fines across all 13 regional municipalities for an ID number linked to your account. No CAPTCHA required.</div>
+    <div class="search-box">
+      <input type="text" id="fineIdInput" class="mono" placeholder="ID number (blank = use yours)" maxlength="13"
+             onkeydown="if(event.key==='Enter')checkFines()">
+      <button onclick="checkFines()" id="fineCheckBtn">Check All</button>
+    </div>
+    <div id="fine-id-list" style="margin-bottom:14px;font-size:12px;color:var(--text2)"></div>
+    <div id="fine-error"></div>
+    <div id="fine-loading" class="loading" style="display:none"><div class="spinner"></div><div>Checking 13 municipalities...</div></div>
+    <div id="fine-results"></div>
+  </div>
+
+  <!-- ════ ACCOUNT ════ -->
+  <div class="tab-content" id="tab-account">
+    <div id="acct-error"></div>
+    <div id="acct-loading" class="loading"><div class="spinner"></div></div>
+    <div id="acct-content"></div>
+  </div>
+</div>
+
+<script>
+// ── tabs ──
+document.querySelectorAll('.nav-tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tab-' + t.dataset.tab).classList.add('active');
+    if (t.dataset.tab === 'reference') loadReference();
+    if (t.dataset.tab === 'account') loadAccount();
+    if (t.dataset.tab === 'catalog' && !window._makesLoaded) loadMakes();
+  });
+});
+
+// ── recent plates ──
+let recent = JSON.parse(localStorage.getItem('recentPlates')||'[]');
+function addRecent(p) {
+  recent = recent.filter(x => x !== p); recent.unshift(p);
+  if (recent.length > 10) recent.pop();
+  localStorage.setItem('recentPlates', JSON.stringify(recent));
+  renderRecent();
+}
+function renderRecent() {
+  const s = document.getElementById('recentSection'), t = document.getElementById('recentTags');
+  if (!recent.length) { s.style.display='none'; return; }
+  s.style.display='block';
+  t.innerHTML = recent.map(p => `<a onclick="document.getElementById('plateInput').value='${p}';lookup()">${p}</a>`).join('');
+}
+
+// ── helpers ──
+function showError(id, msg) { document.getElementById(id).innerHTML = msg ? `<div class="error">${msg}</div>` : ''; }
+function showLoading(id, on) { document.getElementById(id).style.display = on ? 'block' : 'none'; }
+function btnDisable(id, on) { let e = document.getElementById(id); if (e) e.disabled = on; }
+const empty = v => (!v || v === 'None' || v === 'Unknown') ? '<span class="field-value empty">-</span>' : `<span class="field-value">${v}</span>`;
+
+// ── plate lookup ──
+function toggleBatch() {
+  const a = document.getElementById('batchArea'), b = document.getElementById('batchBtn');
+  a.classList.toggle('open'); b.textContent = a.classList.contains('open') ? '- Hide Batch' : '+ Batch Lookup';
+}
+
+function renderVehicle(data) {
+  const v = data.vehicle || {}, o = data.owner || {}, a = data.address || {};
+  const l = data.license || {}, ow = data.ownership || {};
+  let badge = data.is_hot ? '<span class="badge badge-hot">FLAGGED</span>'
+    : (data.is_invalid ? '<span class="badge badge-invalid">NOT FOUND</span>'
+    : (data.found===false ? '<span class="badge badge-invalid">NOT FOUND</span>'
+    : (l.status==='Licensed' ? '<span class="badge badge-ok">LICENSED</span>'
+    : `<span class="badge badge-invalid">${l.status||'UNKNOWN'}</span>`)));
+  const pl = data.plate_queried || v.plate || 'Unknown';
+  if (!data.found && data.found !== undefined) {
+    return `<div class="result-card"><div class="result-header"><span class="plate">${pl}</span>${badge}</div><div class="result-body"><p style="color:var(--text2);font-size:13px">No vehicle found with this plate.</p></div></div>`;
+  }
+  const addr = [a.line1,a.line2,a.line3,a.line4].filter(x=>x).join(', ');
+  const addrStr = addr ? `${addr}, ${a.postal_desc||a.postal_code||''}` : '';
+  return `<div class="result-card">
+    <div class="result-header"><span class="plate">${pl} ${v.plate!==pl&&v.plate?`→ ${v.plate}`:''}</span>${badge}</div>
+    <div class="result-body">
+      <div class="section"><div class="section-title">Owner</div>
+        <div class="grid">
+          <div><div class="field-label">Name</div><div class="field-value" style="font-weight:600">${o.full_name||'-'}</div></div>
+          <div><div class="field-label">ID Number</div>${empty(o.id_number)}</div>
+          <div><div class="field-label">ID Type</div>${empty(o.id_type)}</div>
+          <div><div class="field-label">Birth Date</div>${empty(o.birth_date)}</div>
+          <div><div class="field-label">Age</div>${empty(o.age)}</div>
+          <div><div class="field-label">Ownership</div>${empty(ow.status)}</div>
+          <div><div class="field-label">Since</div>${empty(ow.start_date)}</div>
+        </div>
+        ${addrStr?`<div style="margin-top:8px"><div class="field-label" style="margin-bottom:3px">Address</div><div class="address-block">${addrStr}</div></div>`:''}
+      </div>
+      <div class="section"><div class="section-title">Vehicle</div>
+        <div class="grid">
+          <div><div class="field-label">Make</div>${empty(v.make)}</div>
+          <div><div class="field-label">Model</div>${empty(v.model)}</div>
+          <div><div class="field-label">Colour</div>${empty(v.color)}</div>
+          <div><div class="field-label">Category</div>${empty(v.category)}</div>
+          <div><div class="field-label">Body</div>${empty(v.body_type)}</div>
+          <div><div class="field-label">Fuel</div>${empty(v.fuel_type)}</div>
+          <div><div class="field-label">Engine CC</div>${empty(v.engine_capacity)}</div>
+          <div><div class="field-label">Power kW</div>${empty(v.power_kw)}</div>
+          <div><div class="field-label">Tare kg</div>${empty(v.tare)}</div>
+          <div><div class="field-label">GVM kg</div>${empty(v.gvm)}</div>
+          <div style="grid-column:span 2"><div class="field-label">VIN</div><div class="field-value" style="font-family:monospace;font-size:12px">${v.vin||'-'}</div></div>
+          <div style="grid-column:span 2"><div class="field-label">Engine #</div><div class="field-value" style="font-family:monospace;font-size:12px">${v.engine_number||'-'}</div></div>
+          <div><div class="field-label">Usage</div>${empty(v.usage)}</div>
+        </div>
+      </div>
+      <div class="section"><div class="section-title">License</div>
+        <div class="grid">
+          <div><div class="field-label">Status</div>${empty(l.status)}</div>
+          <div><div class="field-label">Expiry</div><div class="field-value" style="color:${l.expiry_date&&l.expiry_date<new Date().toISOString().split('T')[0]?'var(--danger)':'inherit'}">${l.expiry_date||'-'}</div></div>
+          <div><div class="field-label">Authority</div>${empty(l.reg_authority)}</div>
+          <div><div class="field-label">Reg Date</div>${empty(l.reg_date)}</div>
+          <div><div class="field-label">Last Change</div>${empty(l.change_date)}</div>
+          <div><div class="field-label">Roadworthy</div>${empty(l.roadworthy)}</div>
+          <div><div class="field-label">Life Status</div>${empty(l.life_status)}</div>
+          <div><div class="field-label">Prev Plate</div>${empty(l.previous_plate)}</div>
+        </div>
+      </div>
+    </div></div>`;
+}
+
+async function lookup() {
+  const p = document.getElementById('plateInput').value.trim().toUpperCase();
+  if (!p) return;
+  showError('plate-error',''); showLoading('plate-loading',true); btnDisable('lookupBtn',true);
+  document.getElementById('plate-results').innerHTML = '';
+  try {
+    const r = await fetch(`/api/lookup/${encodeURIComponent(p)}`);
+    const j = await r.json();
+    if (!j.success) showError('plate-error', j.error||'Failed');
+    else { document.getElementById('plate-results').innerHTML = renderVehicle(j.data); addRecent(p); }
+  } catch(e) { showError('plate-error','Server error - is it running?'); }
+  finally { showLoading('plate-loading',false); btnDisable('lookupBtn',false); }
+}
+
+async function batchLookup() {
+  const raw = document.getElementById('batchInput').value.trim();
+  if (!raw) return;
+  const plates = raw.split(/[\n,;]+/).map(p=>p.trim().toUpperCase()).filter(Boolean);
+  if (!plates.length) return;
+  showError('plate-error',''); showLoading('plate-loading',true); btnDisable('lookupBtn',true);
+  document.getElementById('plate-results').innerHTML = '';
+  try {
+    const r = await fetch('/api/batch', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plates})});
+    const j = await r.json();
+    if (!j.success) showError('plate-error', j.error||'Failed');
+    else {
+      document.getElementById('plate-results').innerHTML = j.data.filter(d=>d).map(d=>renderVehicle(d)).join('');
+      plates.forEach(p=>addRecent(p));
+    }
+  } catch(e) { showError('plate-error','Server error'); }
+  finally { showLoading('plate-loading',false); btnDisable('lookupBtn',false); }
+}
+
+// ── person lookup ──
+async function personLookup() {
+  const id = document.getElementById('personInput').value.trim();
+  if (!id) return;
+  showError('person-error',''); showLoading('person-loading',true);
+  document.getElementById('person-results').innerHTML = '';
+  try {
+    const r = await fetch(`/api/person/${encodeURIComponent(id)}`);
+    const j = await r.json();
+    if (!j.Success) showError('person-error', j.Message||'No result');
+    else {
+      const d = j.Data || {};
+      document.getElementById('person-results').innerHTML = `<div class="result-card">
+        <div class="result-header"><span style="font-weight:600">${d.Initials||''} ${d.BusOrSurname||''}</span><span class="badge badge-ok">FOUND</span></div>
+        <div class="result-body"><div class="grid">
+          <div><div class="field-label">ID Number</div>${empty(d.IdDocN)}</div>
+          <div><div class="field-label">ID Type</div>${empty((d.IdDocType||{}).Desc)}</div>
+        </div></div></div>`;
+    }
+  } catch(e) { showError('person-error','Server error'); }
+  finally { showLoading('person-loading',false); }
+}
+
+// ── vehicle catalog ──
+window._makesLoaded = false;
+let _makes = [], _models = [];
+
+async function loadMakes() {
+  if (window._makesLoaded) return;
+  try {
+    const r = await fetch('/api/makes');
+    const j = await r.json();
+    _makes = (j.Data||[]).sort((a,b)=>a.Make.localeCompare(b.Make));
+    window._makesLoaded = true;
+    renderMakeList();
+  } catch(e) {}
+}
+
+function renderMakeList(filter='') {
+  const list = document.getElementById('makesList');
+  const f = filter.toLowerCase();
+  const items = _makes.filter(m=>m.Make.toLowerCase().includes(f));
+  list.innerHTML = items.slice(0,200).map(m=>`<div class="catalog-item" data-id="${m.ID}" onclick="selectMake(this,${m.ID},'${m.Make.replace(/'/g,"\\'")}')">${m.Make}</div>`).join('');
+}
+
+function filterMakes() { renderMakeList(document.getElementById('makeSearch').value); }
+
+async function selectMake(el, id, name) {
+  document.querySelectorAll('#makesList .catalog-item').forEach(x=>x.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('makeSearch').value = name;
+  document.getElementById('modelsList').innerHTML = '<div class="empty-state">Loading...</div>';
+  try {
+    const r = await fetch(`/api/models/${id}`);
+    const j = await r.json();
+    _models = (j.Data||[]).sort((a,b)=>a.Model.localeCompare(b.Model));
+    document.getElementById('modelsList').innerHTML = _models.map(m=>`<div class="catalog-item">${m.Model}</div>`).join('');
+  } catch(e) { document.getElementById('modelsList').innerHTML = '<div class="empty-state">Failed to load</div>'; }
+}
+
+// ── reference data ──
+async function loadReference() {
+  try {
+    const [prov, vt, reg, la] = await Promise.all([
+      fetch('/api/provinces').then(r=>r.json()),
+      fetch('/api/vehicle-types').then(r=>r.json()),
+      fetch('/api/regional-services').then(r=>r.json()),
+      fetch('/api/local-authorities').then(r=>r.json()),
+    ]);
+    document.getElementById('provinces-data').innerHTML = (prov.Data||[]).map(p=>`<span style="display:inline-block;background:var(--tag-bg);color:var(--tag-text);padding:3px 10px;border-radius:20px;margin:2px 4px;font-size:12px;font-weight:500">${p.Description}</span>`).join('');
+    document.getElementById('vehicle-types-data').innerHTML = (vt.Data||[]).map(t=>`<span style="display:inline-block;background:var(--tag-bg);color:var(--tag-text);padding:3px 10px;border-radius:20px;margin:2px 4px;font-size:12px;font-weight:500">${t.Description}</span>`).join('');
+    document.getElementById('regional-data').innerHTML = (reg.Data||[]).map(s=>`<div class="catalog-item" style="cursor:default">${s.Description||s.Name} <span style="color:var(--text2);font-size:11px">(${s.Name})</span></div>`).join('');
+    document.getElementById('la-data').innerHTML = `<table class="data-table"><thead><tr><th>Code</th><th>Name</th><th>Active</th></tr></thead><tbody>${(la.Data||[]).slice(0,300).map(a=>`<tr><td class="mono">${a.Code||'-'}</td><td>${a.Name}</td><td>${a.IsActive?'✓':''}</td></tr>`).join('')}</tbody></table>`;
+  } catch(e) { document.getElementById('ref-error').innerHTML = '<div class="error">Failed to load reference data</div>'; }
+}
+
+// ── account tab ──
+async function loadAccount() {
+  const cont = document.getElementById('acct-content');
+  if (cont.innerHTML) return;
+  showLoading('acct-loading',true);
+  try {
+    const [profile, notif, payments, vehicles, licence] = await Promise.all([
+      fetch('/api/profile').then(r=>r.json()),
+      fetch('/api/notifications').then(r=>r.json()),
+      fetch('/api/payment-history').then(r=>r.json()),
+      fetch('/api/user-vehicles').then(r=>r.json()),
+      fetch('/api/drivers-licence').then(r=>r.json()),
+    ]);
+    const p = (profile.Data||{});
+    let html = `<div class="profile-card">
+      <div style="font-size:16px;font-weight:700">${p.Fullname||p.Firstname+' '+p.LastName}</div>
+      <div style="color:var(--text2);font-size:12px;margin-top:2px">User #${p.UserID} · ${p.Username||''} · ${p.CellNo||'No cell'}</div>
+      <div class="grid" style="margin-top:14px">
+        <div><div class="field-label">Services</div><div class="field-value">${(p.Services||[]).join(', ')||'-'}</div></div>
+        <div><div class="field-label">Package</div><div class="field-value">${p.Package===1?'Free':'Business'}</div></div>
+        <div><div class="field-label">Active</div><div class="field-value">${p.Active?'Yes':'No'}</div></div>
+        <div><div class="field-label">Email Notify</div><div class="field-value">${p.EmailNotify?'On':'Off'}</div></div>
+      </div>
+    </div>`;
+
+    html += `<div class="result-card" style="margin-top:14px">
+      <div class="result-header" style="font-size:13px;font-weight:600">Payment History</div>
+      <div class="result-body">${(payments.Data||[]).length ? '<table class="data-table">...</table>' : '<div class="empty-state">No payments</div>'}</div>
+    </div>`;
+
+    html += `<div class="result-card" style="margin-top:14px">
+      <div class="result-header" style="font-size:13px;font-weight:600">Saved Vehicles</div>
+      <div class="result-body">${(vehicles.Data||[]).length ? vehicles.Data.map(v=>`<div>${v.RegistrationNumber||v.LicenceNumber||'Unknown'}</div>`).join('') : '<div class="empty-state">No saved vehicles</div>'}</div>
+    </div>`;
+
+    html += `<div class="result-card" style="margin-top:14px">
+      <div class="result-header" style="font-size:13px;font-weight:600">Drivers Licence</div>
+      <div class="result-body">${(licence.Data||[]).length ? 'Stored' : '<div class="empty-state">No licence on file</div>'}</div>
+    </div>`;
+
+    html += `<div class="result-card" style="margin-top:14px">
+      <div class="result-header" style="font-size:13px;font-weight:600">Notifications (${(notif.Data||[]).length})</div>
+      <div class="result-body">${(notif.Data||[]).length ? notif.Data.map(n=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2)">${n.DateSent?.split('T')[0]||''}</span> — ${(n.Message||'').substring(0,80)}...</div>`).join('') : '<div class="empty-state">No notifications</div>'}</div>
+    </div>`;
+
+    cont.innerHTML = html;
+  } catch(e) { document.getElementById('acct-error').innerHTML = '<div class="error">Failed to load account data</div>'; }
+  finally { showLoading('acct-loading',false); }
+}
+
+// ── fine check ──
+const FINE_SERVICES = ["eNaTISBridge","KingSabataDalindyebo","Knysna","KZN","Polokwane","Emfuleni - 193","BelaBela","Matlosana","Merafong","Belfast","Dr. Beyers Naude","Matzikama","EliasMotsoaledi"];
+let _fineIdList = [];
+
+async function loadFineIds() {
+  try {
+    const r = await fetch('/api/fines/ids');
+    const j = await r.json();
+    _fineIdList = (j.Data||[]).filter(x=>x.Authorised);
+    const el = document.getElementById('fine-id-list');
+    if (_fineIdList.length) {
+      el.innerHTML = 'Authorised IDs: ' + _fineIdList.map(x => `<b style="font-family:monospace">${x.IDNumber}</b> (${x.Name})`).join(', ');
+      document.getElementById('fineIdInput').placeholder = _fineIdList[0].IDNumber;
+    } else {
+      el.innerHTML = '<span style="color:var(--warn)">No authorised IDs found</span>';
+    }
+  } catch(e) {}
+}
+
+document.querySelector('[data-tab="fines"]').addEventListener('click', loadFineIds);
+
+async function checkFines() {
+  let id = document.getElementById('fineIdInput').value.trim();
+  if (!id && _fineIdList.length) id = _fineIdList[0].IDNumber;
+  if (!id) { showError('fine-error','No ID number available'); return; }
+  showError('fine-error',''); showLoading('fine-loading',true); btnDisable('fineCheckBtn',true);
+  document.getElementById('fine-results').innerHTML = '';
+  try {
+    const r = await fetch('/api/fines/check', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idNumber:id,services:FINE_SERVICES})});
+    const j = await r.json();
+    if (!j.success) { showError('fine-error', j.error); return; }
+    let totalFines = 0;
+    let html = '';
+    for (const [svc, fines] of Object.entries(j.data||{})) {
+      const count = Array.isArray(fines) ? fines.length : 0;
+      totalFines += count;
+      const hasErr = !Array.isArray(fines);
+      html += `<div class="result-card" style="margin-bottom:10px">
+        <div class="result-header" style="font-size:13px;font-weight:600">${svc} <span style="font-weight:400;color:var(--text2);font-size:12px">${hasErr?fines.error||'Error':count+' fine(s)'}</span></div>
+        ${count>0?`<div class="result-body" style="max-height:200px;overflow-y:auto">${fines.map(f=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--border);font-family:monospace">${JSON.stringify(f).substring(0,120)}</div>`).join('')}</div>`:''}
+      </div>`;
+    }
+    document.getElementById('fine-results').innerHTML = `<div class="info-banner" style="margin-bottom:14px">ID <b>${id}</b>: <b>${totalFines}</b> total fine(s) across ${FINE_SERVICES.length} municipalities</div>${html}`;
+  } catch(e) { showError('fine-error','Server error'); }
+  finally { showLoading('fine-loading',false); btnDisable('fineCheckBtn',false); }
+}
+
+renderRecent();
+</script>
+</body>
+</html>
